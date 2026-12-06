@@ -1,7 +1,3 @@
 """
-HRMS AI Tool Handler Initialization.
+HRMS AI Tool Handler Package.
 """
-
-from app.ai_tools.handlers.registration import register_all_handlers
-
-register_all_handlers()
