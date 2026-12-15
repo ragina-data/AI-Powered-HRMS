@@ -1,255 +1,342 @@
 # AI-Powered HRMS Virtual Assistant
 
-An intelligent Human Resource Management System (HRMS) designed to streamline HR operations, automate employee services, and provide AI-powered assistance through natural language interactions.
+An AI-powered Human Resource Management System (HRMS) that streamlines employee services, automates HR workflows, and provides intelligent assistance through natural language interactions.
 
-## Project Overview
+**Built with FastAPI, React, PostgreSQL, pgvector, and Google Gemini.**
 
-The AI-Powered HRMS Virtual Assistant is a web-based HR management solution that aims to simplify employee and HR operations through centralized data management, workflow automation, and AI-powered support.
+---
 
-The system is designed to support employees, HR personnel, managers, and administrators with role-based access to HR services.
+## 1. Project Overview
 
-An AI-powered virtual assistant will help employees understand company policies, access HR information, and navigate common HR processes using natural language queries.
+The AI-Powered HRMS Virtual Assistant is a web-based HR management platform designed to simplify HR operations through centralized employee data, automated workflows, role-based access control, and AI-powered assistance.
 
-## Project Objectives
+The application supports employees, HR personnel, managers, and administrators with access to HR services according to their assigned roles and permissions.
+
+Its integrated AI Virtual Assistant allows employees to ask HR-related questions, retrieve relevant policy information, and perform supported HR operations through natural language conversations.
+
+The project also implements Retrieval-Augmented Generation (RAG) to provide context-aware responses based on the organization's HR policy knowledge base.
+
+## 2. Project Objectives
 
 - Centralize employee and HR information.
-- Automate routine HR operations and workflows.
-- Provide role-based access control.
-- Simplify leave application and approval processes.
-- Manage employee timesheets and attendance-related records.
-- Support employee document requests.
-- Provide AI-powered assistance for HR-related queries.
-- Enable intelligent company policy search using Retrieval-Augmented Generation (RAG).
+- Automate routine HR processes and approval workflows.
+- Implement secure authentication and role-based authorization.
+- Simplify employee leave applications and approvals.
+- Manage employee document requests.
+- Provide centralized HR policy management.
+- Integrate an AI-powered virtual assistant.
+- Enable semantic HR policy search using RAG.
+- Improve employee access to HR services through conversational AI.
 
-## Technology Stack
+## 3. Technology Stack
 
-| Component | Technology |
-|---|---|
-| Backend Framework | Python, FastAPI |
-| Database | PostgreSQL 17 |
-| Vector Database | pgvector |
-| AI Integration | Google Gemini |
-| Embedding Model | gemini-embedding-001 |
-| API Documentation | Swagger UI / OpenAPI |
-| Authentication | JWT-based authentication (planned) |
-| Development Environment | VS Code |
-| Version Control | Git and GitHub |
+| Component               | Technology           |
+| ----------------------- | -------------------- |
+| Backend                 | Python 3.13, FastAPI |
+| Frontend                | React, Vite          |
+| State Management        | Redux                |
+| Database                | PostgreSQL 17        |
+| Vector Search           | pgvector             |
+| AI Integration          | Google Gemini        |
+| Embedding Model         | gemini-embedding-001 |
+| ORM                     | SQLAlchemy           |
+| Authentication          | JWT                  |
+| Password Security       | Argon2               |
+| API Documentation       | Swagger UI / OpenAPI |
+| Real-Time Communication | WebSockets           |
+| Document Processing     | PyPDF, python-docx   |
+| Testing                 | pytest               |
+| Version Control         | Git and GitHub       |
+| Backend Hosting         | Render               |
+| Frontend Hosting        | Vercel               |
 
-## Core Modules
+## 4. Implemented Features
 
-### 1. Employee Management
-- Employee profile management.
-- Employee information retrieval.
-- Department and job-title management.
-- Employee status management.
+### 4.1 Authentication and Authorization
 
-### 2. Authentication and Authorization
 - Secure user authentication.
+- JWT access and refresh tokens.
+- Argon2 password hashing.
+- Database-backed user session management.
+- Token validation and session revocation.
 - Role-based access control.
+- Permission-based authorization.
 - Employee, HR, Manager, and Admin roles.
-- Permission-based access to HR services.
 
-### 3. Leave Management
-- Leave application and tracking.
-- Leave balance management.
+### 4.2 Employee Management
+
+- Employee profile creation and management.
+- Employee information retrieval.
+- Department management.
+- Employee status management.
+- Department-based employee filtering.
+- Employee and user account management.
+
+### 4.3 Leave Management
+
+- Leave request submission.
+- Leave balance tracking.
 - Leave approval and rejection workflows.
-- Multiple leave categories.
-- Configurable leave notice requirements.
+- Manager-based approval.
+- HR-level leave management permissions.
+- Leave notice requirements.
+- Working-day calculations.
+- Public holiday considerations.
 - Leave balance deduction after approval.
 
-### 4. HR Document Management
+### 4.4 HR Document Management
+
 - Employee document requests.
-- Employment certificates.
-- Salary certificates.
-- Experience certificates.
-- Relieving certificates.
-- HR approval workflows.
+- Document request tracking.
+- HR document processing workflows.
+- Approval and rejection operations.
+- Support for different employment-related certificates.
 
-### 5. Timesheet Management
-- Weekly timesheet management.
-- Timesheet entries.
-- Timesheet submission.
-- Manager approval workflows.
+### 4.5 HR Policy Management
 
-### 6. AI-Powered HR Virtual Assistant
-- Natural language interaction.
-- HR-related query assistance.
-- AI conversation history.
-- Tool-based HR operations.
-- Context-aware employee assistance.
-
-### 7. RAG-Based HR Policy Knowledge Base
-- HR policy document management.
+- HR policy creation and management.
+- Policy document uploads.
 - Policy version management.
-- Document chunking and embeddings.
-- Semantic search using pgvector.
-- Context-aware responses using Google Gemini.
+- Policy categorization.
+- Policy document processing.
+- Text extraction and chunking.
+- Embedding generation.
+- Semantic and keyword-based retrieval.
 
-## System Architecture
+### 4.6 AI-Powered Virtual Assistant
 
-The system follows a modular backend architecture designed to separate API endpoints, business logic, database operations, and AI services.
+The application includes an AI assistant powered by Google Gemini.
+
+Key capabilities include:
+
+- Natural language conversations.
+- Employee-specific HR assistance.
+- Conversation history management.
+- Context-aware responses.
+- HR policy question answering.
+- Backend-integrated AI tools.
+- Function calling for supported HR operations.
+- Confirmation and rejection workflows for sensitive operations.
+- Real-time communication using WebSockets.
+
+### 4.7 RAG-Based HR Policy Knowledge Base
+
+The system uses Retrieval-Augmented Generation to provide responses grounded in relevant HR policy information.
+
+The implementation includes:
+
+- HR policy document ingestion.
+- Document text extraction.
+- Text chunking with overlapping segments.
+- Vector embeddings using Gemini Embedding.
+- PostgreSQL vector storage through pgvector.
+- Semantic similarity search.
+- Full-text keyword search.
+- Hybrid retrieval and result ranking.
+- Context injection into Gemini prompts.
+
+This approach helps the assistant provide policy-related responses using retrieved organizational information instead of relying exclusively on general AI knowledge.
+
+## 5. System Architecture
+
+The application follows a modular client-server architecture.
 
 ```text
-                 Employee / HR / Manager / Admin
-                              |
-                              v
-                    FastAPI Application
-                              |
-               +--------------+--------------+
-               |              |              |
-               v              v              v
-           API Layer     Authentication    AI Assistant
-               |              |              |
-               v              v              v
-          Services       Authorization     RAG Services
-               |                             |
-               v                             v
-          Repositories                  Google Gemini
-               |                             |
-               v                             v
-          PostgreSQL <----------------> pgvector
+                 React Frontend
+                       |
+                       |
+                 FastAPI Backend
+                       |
+          +------------+------------+
+          |            |            |
+          v            v            v
+       API Layer   Authentication  AI Assistant
+          |            |            |
+          v            v            v
+       Services    Authorization   AI Tool Executor
+          |                         |
+          v                         v
+     Repositories                RAG Services
+          |                         |
+          v                         v
+      PostgreSQL <------------> pgvector
+                                    |
+                                    v
+                              Google Gemini
 ```
 
-## Project Structure
+### Backend Architecture
+
+The backend separates application responsibilities into:
+
+- API endpoints.
+- Business logic and services.
+- Database repositories.
+- SQLAlchemy models.
+- Pydantic schemas.
+- Authentication and authorization.
+- AI assistant services.
+- AI tool definitions and handlers.
+- HR policy retrieval services.
+
+### Frontend Architecture
+
+The frontend is developed using React, Vite, and Redux.
+
+It provides the user interface for:
+
+- Authentication.
+- Employee dashboard.
+- Employee management.
+- Leave management.
+- HR document management.
+- HR policy management.
+- AI assistant conversations.
+
+## 6. Database Design
+
+PostgreSQL 17 is used as the primary relational database.
+
+The pgvector extension supports vector storage and similarity search for the HR policy knowledge base.
+
+The database includes modules covering:
+
+- Employees and departments.
+- User accounts and sessions.
+- Roles and permissions.
+- Leave types, balances, and requests.
+- HR document requests.
+- Timesheet-related schema.
+- AI conversations and messages.
+- AI tool executions.
+- HR policies and policy versions.
+- HR policy document chunks and embeddings.
+
+The project maintains SQL migration scripts for database schema management.
+
+Refer to the `docs/` directory for migration documentation and database references.
+
+## 7. Project Structure
+
+The following is a high-level representation of the project structure. Individual implementation files are maintained in their respective modules.
 
 ```text
 AI-Powered-HRMS/
 │
 ├── app/
 │   ├── ai/
+│   ├── ai_tools/
+│   │   └── handlers/
 │   ├── api/
 │   ├── core/
 │   ├── db/
 │   │   └── migrations/
-│   │       ├── 001_initial_schema.sql
-│   │       ├── 002_organization_permissions.sql
-│   │       ├── 003_leave_management_rules.sql
-│   │       ├── 004_hr_document_management.sql
-│   │       ├── 005_timesheets.sql
-│   │       ├── 006_ai_conversations.sql
-│   │       ├── 007_hr_policy_knowledge_base.sql
-│   │       ├── 008_foreign_key_indexes.sql
-│   │       └── 009_department_code_not_null.sql
-│   │
 │   ├── models/
 │   ├── repositories/
 │   ├── schemas/
 │   ├── services/
 │   └── main.py
 │
+├── frontend/
+│   ├── src/
+│   │   ├── components/
+│   │   ├── features/
+│   │   ├── pages/
+│   │   ├── services/
+│   │   └── store/
+│   ├── package.json
+│   └── vite.config.js
+│
 ├── Documents/
-│   ├── AI_Powered_HRMS_API_Specification.docx
-│   ├── AI_Powered_HRMS_Complete_Database_Data_Dictionary.docx
-│   ├── AI_Powered_HRMS_Requirements_Analysis_SRS.pdf
-│   └── AI_Powered_HRMS_System_Architecture_Workflow.docx
-│
 ├── docs/
-│   ├── AI_Powered_HRMS_Project_Progress_Checklist.md
-│   ├── DATABASE_MIGRATION_GUIDE.md
-│   ├── HRMS_ENVIRONMENT_VERIFICATION.md
-│   ├── POSTGRESQL_COMMAND_REFERENCE.md
-│   └── current_schema_snapshot.sql
-│
 ├── images/
-│   ├── ERD.png
-│   ├── HRMS_Final_ER_Diagram (1).png
-│   └── Workflow.jpg
-│
 ├── tests/
 │
 ├── .env.example
 ├── .gitignore
+├── requirements.txt
 └── README.md
 ```
 
-## Database Design
-
-The project uses PostgreSQL 17 as its primary relational database and pgvector for storing and searching policy embeddings.
-
-The database design includes the following areas:
-
-- Employee and organization management.
-- User accounts and permissions.
-- Leave types, balances, and requests.
-- HR document management.
-- Timesheets and approvals.
-- AI conversations and messages.
-- AI tool executions.
-- HR policy documents, versions, and chunks.
-
-Nine SQL migration files are currently maintained in the project.
-
-The database schema snapshot and migration instructions are available in the `docs/` directory.
-
-## Installation and Setup
+## 8. Installation and Local Setup
 
 ### Prerequisites
 
-Install the following software:
-
 - Python 3.13
+- Node.js and npm
 - PostgreSQL 17
 - pgvector extension
-- Visual Studio Code
 - Git
+- Google Gemini API key
 
-### 1. Clone the Repository
+### 8.1 Clone the Repository
 
 ```bash
 git clone https://github.com/ragina-data/AI-Powered-HRMS.git
-```
-
-```bash
 cd AI-Powered-HRMS
 ```
 
-### 2. Create a Virtual Environment
+### 8.2 Configure the Backend
+
+Create a virtual environment:
 
 ```bash
 python -m venv .venv
 ```
 
-Activate the environment on Windows:
+Activate it on Windows:
 
-```cmd
+```powershell
 .venv\Scripts\activate
 ```
 
-### 3. Install Dependencies
-
-Install the required Python packages:
+Install the backend dependencies:
 
 ```bash
-pip install fastapi uvicorn sqlalchemy psycopg2-binary python-dotenv
+pip install -r requirements.txt
 ```
 
-Additional dependencies will be documented as the application modules are implemented.
+### 8.3 Configure Environment Variables
 
-### 4. Configure Environment Variables
+Create a local `.env` file using `.env.example` as a reference.
 
-Create a local `.env` file using `.env.example` as the reference.
+Configure the required application settings, including:
 
-Configure your PostgreSQL connection, Google Gemini API key, and application security settings.
+| Variable               | Purpose                      |
+| ---------------------- | ---------------------------- |
+| DATABASE_URL           | PostgreSQL connection        |
+| SECRET_KEY             | JWT signing secret           |
+| GEMINI_API_KEY         | Google Gemini authentication |
+| GEMINI_MODEL           | Gemini generation model      |
+| GEMINI_EMBEDDING_MODEL | Embedding model              |
+| APP_ENV                | Application environment      |
+| DEBUG                  | Debug configuration          |
 
-**Important:** Never commit `.env`, API keys, database passwords, or other credentials to GitHub.
+Use secure local development credentials.
 
-### 5. Configure PostgreSQL
+**Never commit `.env` files, database passwords, API keys, or JWT secrets to GitHub.**
 
-Create the development database and enable the required PostgreSQL extensions.
+### 8.4 Configure PostgreSQL
+
+Create the development database:
 
 ```sql
 CREATE DATABASE hrms_db;
 ```
 
-Connect to the database and enable pgvector:
+Enable pgvector:
 
 ```sql
 CREATE EXTENSION IF NOT EXISTS vector;
 ```
 
-Refer to `docs/DATABASE_MIGRATION_GUIDE.md` before applying migrations. Do not run the migrations against an existing database without verifying its current schema and migration status.
+Before applying SQL migrations, review:
 
-### 6. Start the FastAPI Application
+`docs/DATABASE_MIGRATION_GUIDE.md`
+
+Always verify the existing schema and migration status before applying migrations to an existing database.
+
+### 8.5 Start the Backend
 
 From the project root:
 
@@ -257,76 +344,131 @@ From the project root:
 uvicorn app.main:app --reload
 ```
 
-## API Documentation
+Backend API:
 
-Once the FastAPI application is running, access:
+```text
+http://127.0.0.1:8000
+```
 
-| Resource | URL |
-|---|---|
-| API Home | http://127.0.0.1:8000/ |
-| Health Check | http://127.0.0.1:8000/health |
-| Swagger UI | http://127.0.0.1:8000/docs |
-| ReDoc | http://127.0.0.1:8000/redoc |
+### 8.6 Start the Frontend
 
-## Current Development Status
+Open another terminal:
 
-The project is being developed in structured stages.
+```bash
+cd frontend
+npm install
+npm run dev
+```
 
-| Component | Status |
-|---|---|
-| Project initialization | Completed |
-| Python virtual environment | Completed |
-| FastAPI initial application | Completed |
-| PostgreSQL setup | Completed |
-| pgvector installation | Completed |
-| Database schema design | Completed |
-| SQL migrations 001–009 | Created and validated in test database |
-| Database documentation | Created |
-| API specification | Documented |
-| SRS documentation | Prepared |
-| System architecture documentation | Prepared |
-| GitHub repository initialization | Completed |
-| README documentation | In progress |
-| Backend business logic | Pending |
-| Authentication implementation | Pending |
-| HRMS API implementation | Pending |
-| Gemini integration | Pending |
-| RAG implementation | Pending |
-| Frontend development | Pending |
-| Integration and testing | Pending |
+The Vite development server normally runs at:
 
-## Future Enhancements
+```text
+http://localhost:5173
+```
 
-- Complete backend API development.
-- Implement secure authentication and authorization.
-- Develop employee and HR management workflows.
-- Integrate Google Gemini with the virtual assistant.
-- Implement the RAG-based HR policy assistant.
-- Develop a responsive frontend.
-- Implement automated testing.
-- Add deployment and production configuration.
+Configure the frontend API base URL according to the environment variable used in the frontend API service.
 
-## Project Documentation
+## 9. API Documentation
 
-Detailed project documentation is available in the repository:
+FastAPI automatically generates interactive API documentation.
 
-- **Requirements:** `Documents/AI_Powered_HRMS_Requirements_Analysis_SRS.pdf`
-- **API Specification:** `Documents/AI_Powered_HRMS_API_Specification.docx`
-- **Database Data Dictionary:** `Documents/AI_Powered_HRMS_Complete_Database_Data_Dictionary.docx`
-- **System Architecture:** `Documents/AI_Powered_HRMS_System_Architecture_Workflow.docx`
-- **Database Migration Guide:** `docs/DATABASE_MIGRATION_GUIDE.md`
-- **Project Progress:** `docs/AI_Powered_HRMS_Project_Progress_Checklist.md`
+Once the backend is running:
 
-## Author
+| Resource     | URL                                                          |
+| ------------ | ------------------------------------------------------------ |
+| API Home     | [http://127.0.0.1:8000/](http://127.0.0.1:8000/)             |
+| Health Check | [http://127.0.0.1:8000/health](http://127.0.0.1:8000/health) |
+| Swagger UI   | [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)     |
+| ReDoc        | [http://127.0.0.1:8000/redoc](http://127.0.0.1:8000/redoc)   |
+
+## 10. Deployment
+
+The project deployment architecture uses:
+
+| Component           | Hosting Platform  |
+| ------------------- | ----------------- |
+| Backend API         | Render            |
+| PostgreSQL Database | Render PostgreSQL |
+| Frontend            | Vercel            |
+
+### Backend Deployment
+
+The FastAPI application is configured to run using Uvicorn:
+
+```bash
+uvicorn app.main:app --host 0.0.0.0 --port $PORT
+```
+
+Backend environment variables are configured through the Render dashboard.
+
+### Frontend Deployment
+
+The React application is configured for Vercel deployment using Vite.
+
+The frontend communicates with the deployed backend through its public API URL.
+
+The backend CORS configuration supports the deployed frontend URL through the `FRONTEND_URL` environment variable.
+
+Deployment instructions and environment-specific configuration should be maintained without exposing application secrets.
+
+**Deployment status:** In progress.
+
+## 11. Testing and Quality Assurance
+
+The project includes automated tests using pytest.
+
+Testing covers implemented application components, including AI tool execution and backend functionality.
+
+Run the test suite from the project root:
+
+```bash
+pytest
+```
+
+Check installed dependency consistency:
+
+```bash
+pip check
+```
+
+## 12. Future Enhancements
+
+Potential future improvements include:
+
+- Complete timesheet and attendance workflows.
+- Additional HR analytics and reporting dashboards.
+- Advanced employee self-service features.
+- Enhanced AI response monitoring and evaluation.
+- Additional HR workflow automation.
+- Expanded integration testing.
+- Production monitoring and performance optimization.
+
+## 13. Project Documentation
+
+Detailed project documentation is maintained in the repository.
+
+Important resources include:
+
+- Requirements Analysis and SRS.
+- API Specification.
+- Database Data Dictionary.
+- System Architecture and Workflow.
+- Database Migration Guide.
+- HRMS Environment Verification.
+- Project Progress Checklist.
+
+Refer to the `Documents/` and `docs/` directories for the available documentation.
+
+## 14. Author
 
 **Ragina V**
 
-Data Analyst | Software Developer | AI & Business Intelligence Enthusiast
+Data Analyst | Software Developer | AI & Data Scientist
 
-## Repository
+## 15. Repository
 
-GitHub: https://github.com/ragina-data/AI-Powered-HRMS
+GitHub: [https://github.com/ragina-data/AI-Powered-HRMS](https://github.com/ragina-data/AI-Powered-HRMS)
 
 ---
 
-*This project is an ongoing capstone development project. Features and implementation details will be updated as development progresses.*
+*AI-Powered HRMS Virtual Assistant — integrating HR workflow automation, intelligent policy retrieval, and conversational AI into a centralized HR management platform.*
