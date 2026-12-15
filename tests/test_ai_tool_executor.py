@@ -37,7 +37,11 @@ def allow_permission(monkeypatch):
         "user_has_permission",
         lambda **kwargs: True,
     )
-
+    monkeypatch.setattr(
+        executor.tool_registry,
+        "is_executable",
+        lambda name: True,
+    )
 
 def test_write_tool_waits_for_confirmation(
     db_session,
@@ -60,6 +64,11 @@ def test_write_tool_waits_for_confirmation(
         executor.tool_registry,
         "get_handler",
         lambda name: lambda **kwargs: handler_calls.append(kwargs),
+    )
+    monkeypatch.setattr(
+        executor.tool_registry,
+        "is_executable",
+        lambda name: True,
     )
 
     result = executor.execute_tool_call(
@@ -117,6 +126,12 @@ def test_confirm_executes_write_handler(
         ),
     )
 
+    monkeypatch.setattr(
+        executor.tool_registry,
+        "is_executable",
+        lambda name: True,
+    )
+
     result = executor.confirm_tool_execution(
         db=db_session,
         execution_id=execution.tool_execution_id,
@@ -151,6 +166,11 @@ def test_reject_does_not_execute_handler(
         executor.tool_registry,
         "get_handler",
         lambda name: lambda **kwargs: handler_calls.append(kwargs),
+    )
+    monkeypatch.setattr(
+        executor.tool_registry,
+        "is_executable",
+        lambda name: True,
     )
 
     result = executor.reject_tool_execution(
@@ -191,7 +211,11 @@ def test_repeated_confirmation_is_prevented(
             handler_calls.append(kwargs) or {"success": True}
         ),
     )
-
+    monkeypatch.setattr(
+        executor.tool_registry,
+        "is_executable",
+        lambda name: True,
+    )
     first_result = executor.confirm_tool_execution(
         db=db_session,
         execution_id=execution.tool_execution_id,
@@ -228,7 +252,11 @@ def test_confirmation_fails_when_permission_is_revoked(
         "user_has_permission",
         lambda **kwargs: False,
     )
-
+    monkeypatch.setattr(
+    executor.tool_registry,
+    "is_executable",
+    lambda name: True,
+)
     handler_calls = []
 
     monkeypatch.setattr(

@@ -301,6 +301,78 @@ def get_or_create_employee_leave_balance_for_update(
 
     return balance
 
+
+
+def get_or_create_casual_leave_balance_for_update(
+    db: Session,
+    employee_id: int,
+    balance_year: int,
+    effective_on,
+) -> LeaveBalance:
+    """
+    Retrieve or initialize a casual leave balance
+    using the applicable entitlement rule.
+
+    Commit is handled by the service layer.
+    """
+
+    employee = get_employee_by_id(db, employee_id)
+
+    if employee is None:
+        raise RuntimeError("Employee not found")
+
+    leave_type = get_leave_type_by_code(db, "casual")
+
+    if leave_type is None:
+        raise RuntimeError("Casual leave type not found")
+
+    rule = get_leave_entitlement_rule(
+        db=db,
+        leave_type_id=leave_type.leave_type_id,
+        employment_category="all",
+        effective_on=effective_on,
+    )
+
+    if rule is None:
+        raise RuntimeError(
+            f"No casual leave entitlement rule found for {effective_on}"
+        )
+
+    statement = (
+        pg_insert(LeaveBalance)
+        .values(
+            employee_id=employee_id,
+            leave_type="casual",
+            entitlement_days=rule.entitlement_days,
+            used_days=0,
+            balance_year=balance_year,
+        )
+        .on_conflict_do_nothing(
+            constraint="uq_employee_leave_year"
+        )
+    )
+
+    db.execute(statement)
+    db.flush()
+
+    balance = (
+        db.query(LeaveBalance)
+        .filter(
+            LeaveBalance.employee_id == employee_id,
+            LeaveBalance.leave_type == "casual",
+            LeaveBalance.balance_year == balance_year,
+        )
+        .with_for_update()
+        .one_or_none()
+    )
+
+    if balance is None:
+        raise RuntimeError(
+            "Unable to retrieve or initialize casual leave balance"
+        )
+
+    return balance
+
 # ============================================================
 # 5. LEAVE REQUESTS
 # ============================================================
@@ -353,6 +425,36 @@ def get_employee_leave_requests(
         .all()
     )
 
+
+def get_pending_leave_requests_for_employees(
+    db: Session,
+    employee_ids: list[int],
+    skip: int = 0,
+    limit: int = 100,
+) -> list[LeaveRequest]:
+    """
+    Retrieve pending leave requests for authorized employees.
+
+    Employee visibility must be validated by the service layer.
+    """
+
+    if not employee_ids:
+        return []
+
+    return (
+        db.query(LeaveRequest)
+        .filter(
+            LeaveRequest.employee_id.in_(employee_ids),
+            LeaveRequest.status == "pending",
+        )
+        .order_by(
+            LeaveRequest.submitted_at.desc(),
+            LeaveRequest.leave_request_id.desc(),
+        )
+        .offset(skip)
+        .limit(limit)
+        .all()
+    )
 
 def get_overlapping_leave_requests(
     db: Session,

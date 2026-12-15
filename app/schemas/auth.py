@@ -15,7 +15,7 @@ Includes:
     6. Authenticated user profile response.
 """
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 # ============================================================
@@ -87,6 +87,9 @@ class RefreshTokenRequest(BaseModel):
 # 4. CHANGE PASSWORD REQUEST
 # ============================================================
 
+
+
+
 class ChangePasswordRequest(BaseModel):
     """Credentials required to change the current user's password."""
 
@@ -103,6 +106,26 @@ class ChangePasswordRequest(BaseModel):
         max_length=128,
         description="New password (minimum 8 characters)",
     )
+
+    confirm_new_password: str = Field(
+        ...,
+        min_length=8,
+        max_length=128,
+        description="Confirm the new password",
+    )
+
+    @model_validator(mode="after")
+    def validate_password_confirmation(self):
+        if self.new_password != self.confirm_new_password:
+            raise ValueError("New passwords do not match")
+
+        if self.current_password == self.new_password:
+            raise ValueError(
+                "New password must be different from the current password"
+            )
+
+        return self
+
 
 
 # ============================================================

@@ -25,11 +25,22 @@ from app.services.ai_assistant_service import (
     AIAssistantConversationError,
     AIAssistantGenerationError,
 )
+from fastapi import WebSocket, WebSocketDisconnect
+from app.core.security import decode_access_token
+from app.models.user_session import UserSession
+from datetime import datetime, timezone
+
+from fastapi.encoders import jsonable_encoder
+from uuid import UUID
+import logging
+import traceback
 
 
+logger = logging.getLogger(__name__)
 router = APIRouter(
     prefix="/ai",
     tags=["AI Assistant"],
+
 )
 
 
@@ -216,6 +227,156 @@ def archive_conversation(
 # AI CHAT
 # ------------------------------------------------------------
 
+
+#-----------------------------------------------------------
+#websocket endpoint for AI chat
+#-----------------------------------------------------------
+
+@router.websocket("/ws")
+async def ai_assistant_websocket(
+    websocket: WebSocket,
+):
+    print("AI WEBSOCKET ENDPOINT REACHED", flush=True)
+
+    await websocket.accept()
+
+    db_generator = get_db()
+    db = next(db_generator)
+
+    try:
+        # Receive authentication details.
+        auth_data = await websocket.receive_json()
+
+        token = auth_data.get("access_token")
+        conversation_id = auth_data.get("conversation_id")
+
+        if not token:
+            await websocket.send_json({
+                "type": "error",
+                "message": "Access token is missing.",
+            })
+            await websocket.close(code=1008)
+            return
+
+        # Authenticate user.
+        current_user = authenticate_websocket_user(
+            token=token,
+            db=db,
+        )
+
+        await websocket.send_json({
+            "type": "connected",
+            "message": "AI Assistant connected successfully.",
+        })
+
+        # Receive chat messages.
+        while True:
+            data = await websocket.receive_json()
+
+            message = data.get("message")
+
+            if not message or not message.strip():
+                await websocket.send_json({
+                    "type": "error",
+                    "message": "Message cannot be empty.",
+                })
+                continue
+
+            service = AIAssistantService()
+
+            result = service.chat(
+                db=db,
+                current_user=current_user,
+                message=message,
+                conversation_id=conversation_id,
+            )
+
+            await websocket.send_json({
+                "type": "response",
+                "data": jsonable_encoder(result),
+            })
+
+    except WebSocketDisconnect:
+        print("AI WebSocket disconnected by client.", flush=True)
+
+    except Exception as exc:
+        print("WEBSOCKET ERROR:", repr(exc), flush=True)
+        traceback.print_exc()
+
+        try:
+            await websocket.send_json({
+                "type": "error",
+                "message": "Unable to process the AI Assistant request.",
+            })
+        except Exception:
+            pass
+
+    finally:
+        db_generator.close()
+
+
+def authenticate_websocket_user(
+    token: str,
+    db: Session,
+) -> User:
+
+    credentials_exception = HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Invalid authentication credentials",
+    )
+
+    payload = decode_access_token(token)
+
+    if payload is None:
+        raise credentials_exception
+
+    user_id = payload.get("sub")
+    session_id = payload.get("sid")
+    token_jti = payload.get("jti")
+
+    if not user_id or not session_id or not token_jti:
+        raise credentials_exception
+
+    try:
+        user_id = int(user_id)
+        session_id = int(session_id)
+        token_jti = UUID(str(token_jti))
+
+    except (TypeError, ValueError, AttributeError):
+        raise credentials_exception
+
+    if user_id <= 0 or session_id <= 0:
+        raise credentials_exception
+
+    user = (
+        db.query(User)
+        .filter(
+            User.user_id == user_id,
+            User.is_active.is_(True),
+        )
+        .first()
+    )
+
+    if user is None:
+        raise credentials_exception
+
+    user_session = (
+        db.query(UserSession)
+        .filter(
+            UserSession.session_id == session_id,
+            UserSession.user_id == user_id,
+            UserSession.access_token_jti == token_jti,
+            UserSession.revoked_at.is_(None),
+            UserSession.expires_at > datetime.now(timezone.utc),
+        )
+        .first()
+    )
+
+    if user_session is None:
+        raise credentials_exception
+
+    return user
+#-----------------------------------------------------------
 @router.post(
     "/chat",
     response_model=ChatResponse,
@@ -262,6 +423,9 @@ def chat_with_assistant(
         ) from exc
 
 
+#------------------------------------------------------------
+
+
 # ------------------------------------------------------------
 # CONFIRM PENDING TOOL EXECUTION
 # ------------------------------------------------------------
@@ -304,3 +468,4 @@ def reject_ai_tool_execution(
         conversation_id=conversation_id,
         current_user=current_user,
     )
+

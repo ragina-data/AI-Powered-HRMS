@@ -13,13 +13,15 @@ Security:
     - Internal errors are not exposed to employees.
 """
 
+import json
 import logging
+import re
 from typing import Any
 
 from fastapi.encoders import jsonable_encoder
 from google.genai import types
 from sqlalchemy.orm import Session
-
+import time
 from app.ai_tools.executor import execute_tool_call
 from app.ai_tools.registry import (
     build_gemini_tools,
@@ -46,82 +48,84 @@ CONTEXT_MESSAGE_LIMIT = 30
 # POLICY QUESTION DETECTION
 # ------------------------------------------------------------
 
+
 def is_policy_related_question(message: str) -> bool:
     """
-    Identify questions that may require HR policy retrieval.
-
-    Covers common HR policy topics and natural employee
-    questions about workplace rules and entitlements.
+    Identify questions that genuinely require HR policy retrieval.
+    Avoid triggering policy retrieval for database operations.
     """
 
+    normalized_message = " ".join(message.lower().split())
+
+    # Actual HRMS record and transaction requests should use tools.
+    operational_keywords = (
+        "show me",
+        "list",
+        "retrieve",
+        "fetch",
+        "get my",
+        "get all",
+        "find my",
+        "check my",
+        "pending requests",
+        "leave requests",
+        "document requests",
+        "request status",
+        "request id",
+        "submit",
+        "apply for",
+        "approve",
+        "reject",
+        "cancel my",
+        "my balance",
+        "leave balance",
+        "team members",
+        "my team",
+        "employees who report",
+    )
+
+    if any(
+        keyword in normalized_message
+        for keyword in operational_keywords
+    ):
+        return False
+
     policy_keywords = (
-        # General HR policies
         "policy",
         "policies",
         "rule",
         "rules",
         "guideline",
         "guidelines",
-
-        # Leave policies
-        "leave",
-        "annual leave",
-        "casual leave",
-        "sick leave",
-        "maternity leave",
-        "paternity leave",
-        "compensatory leave",
-        "leave balance",
-        "leave entitlement",
-        "leave eligibility",
-        "leave notice",
-        "leave approval",
-
-        # Working arrangements
+        "eligibility",
+        "entitlement",
+        "notice period",
+        "leave approval rules",
+        "leave procedure",
+        "annual leave policy",
+        "casual leave policy",
+        "sick leave policy",
+        "maternity leave policy",
+        "paternity leave policy",
         "working hours",
-        "work hours",
-        "office hours",
         "overtime",
-        "weekend",
         "public holiday",
         "work from home",
         "remote work",
         "hybrid work",
-
-        # Employment conditions
         "probation",
-        "resignation",
-        "termination",
-        "notice period",
-        "contract",
-        "employee benefits",
-        "benefits",
-        "salary",
-        "payroll",
-        "deduction",
-
-        # Workplace conduct
+        "resignation policy",
+        "termination policy",
         "code of conduct",
         "dress code",
         "grievance",
         "disciplinary",
         "harassment",
         "misconduct",
-        "complaint",
-
-        # Financial and administrative policies
-        "reimbursement",
-        "expense claim",
+        "reimbursement policy",
         "travel allowance",
         "medical insurance",
-        "insurance",
-        "training",
-        "promotion",
-        "transfer",
-    )
-
-    normalized_message = " ".join(
-        message.lower().split()
+        "employee benefits",
     )
 
     return any(
@@ -301,9 +305,10 @@ class AIAssistantService:
 
             return {
                 "success": False,
-                "message": (
+                "message": execution_result.get(
+                    "message",
                     "The requested HRMS operation could not "
-                    "be completed."
+                    "be completed.",
                 ),
             }
 
@@ -428,7 +433,7 @@ class AIAssistantService:
             7. Execute authorized tool calls.
             8. Save assistant response.
         """
-
+        request_started = time.perf_counter()
         if not isinstance(message, str) or not message.strip():
             raise ValueError("Message cannot be empty.")
 
@@ -496,7 +501,7 @@ class AIAssistantService:
             policy_context = None
 
             if is_policy_related_question(message):
-
+                policy_started = time.perf_counter()
                 policy_chunks = retrieve_relevant_policy_chunks(
                     db=db,
                     query=message,
@@ -523,6 +528,13 @@ class AIAssistantService:
 
             gemini_tools = build_gemini_tools(
                 authorized_definitions
+            )
+            logger.info(
+                "AI tool availability | Authorized definitions: %d | "
+                "Gemini tools: %d | Tool names: %s",
+                len(authorized_definitions),
+                len(gemini_tools),
+                [tool.name for tool in authorized_definitions],
             )
 
             # 5. Load conversation history.
@@ -566,11 +578,14 @@ class AIAssistantService:
                         f"{policy_context}\n\n"
                         f"Conversation:\n{prompt}"
                     )
-
+                gemini_started = time.perf_counter()
                 result = client.generate_response(
                     prompt=prompt
                 )
-
+                logger.info(
+                    "AI performance | Gemini generation: %.2f seconds",
+                    time.perf_counter() - gemini_started,
+                )
                 final_text = result.text
                 final_model_name = result.model_name
 
@@ -596,12 +611,29 @@ class AIAssistantService:
                     )
 
                 for _ in range(MAX_TOOL_ROUNDS):
-
+                    tool_gemini_started = time.perf_counter()
+                    logger.info(
+                        "GEMINI CONTENT HISTORY:\n%s",
+                        json.dumps(
+                            [
+                                content.model_dump(
+                                    mode="json",
+                                    exclude_none=True,
+                                )
+                                for content in request_contents
+                            ],
+                            indent=2,
+                            default=str,
+                        ),
+                    )
                     result = client.generate_with_tools(
                         contents=request_contents,
                         tools=gemini_tools,
                     )
-
+                    logger.info(
+                        "AI performance | Gemini tool generation: %.2f seconds",
+                        time.perf_counter() - tool_gemini_started,
+                    )
                     final_model_name = result.model_name
 
                     total_tokens += (
@@ -609,10 +641,15 @@ class AIAssistantService:
                     )
 
                     # No function calls: this is the final answer.
-
                     if not result.function_calls:
 
                         final_text = result.text
+
+                        logger.info(
+                            "AI FINAL RESPONSE AFTER TOOL EXECUTION: %s",
+                            final_text,
+                        )
+
                         break
 
                     # Save the original Gemini candidate.
@@ -653,53 +690,57 @@ class AIAssistantService:
 
                     # Execute each requested tool through
                     # the existing secure executor.
-
                     for function_call in result.function_calls:
+
+                        logger.info(
+                            "AI leave date validation | Original message: %s | Tool: %s | Arguments: %s",
+                            message,
+                            function_call.name,
+                            function_call.arguments,
+                        )
+
+                        if function_call.name == "submit_leave_request":
+                            if not re.search(r"\b\d{4}\b", message):
+                                final_text = (
+                                    "Please specify the year for your leave date "
+                                    "before I submit your request."
+                                )
+                                break
 
                         execution_result = execute_tool_call(
                             db=db,
-                            conversation_id=(
-                                conversation.conversation_id
-                            ),
+                            conversation_id=conversation.conversation_id,
                             current_user=current_user,
                             tool_name=function_call.name,
                             arguments=function_call.arguments,
-                            message_id=(
-                                assistant_tool_message.message_id
-                            ),
+                            message_id=assistant_tool_message.message_id,
                         )
 
-                        safe_response = (
-                            self._prepare_tool_response(
-                                execution_result
-                            )
+                        safe_response = self._prepare_tool_response(
+                            execution_result
                         )
 
                         self._save_tool_message(
                             db=db,
-                            conversation_id=(
-                                conversation.conversation_id
-                            ),
+                            conversation_id=conversation.conversation_id,
                             tool_name=function_call.name,
                             call_id=function_call.call_id,
                             response=safe_response,
                         )
 
-                        if execution_result.get(
-                            "requires_confirmation"
-                        ):
-
+                        if execution_result.get("requires_confirmation"):
                             pending_confirmations.append(
                                 {
-                                    "execution_id": (
-                                        execution_result.get(
-                                            "execution_id"
-                                        )
+                                    "execution_id": execution_result.get(
+                                        "execution_id"
                                     ),
                                     "tool_name": function_call.name,
                                 }
                             )
-
+                    # Stop further Gemini tool rounds when
+                    # a clarification is required.
+                    if final_text is not None:
+                        break
                     # Rebuild history with the saved Gemini
                     # candidate and corresponding tool results.
 
@@ -760,7 +801,10 @@ class AIAssistantService:
             db.refresh(assistant_message)
 
             # 8. Return the service result.
-
+            logger.info(
+                "FINAL ASSISTANT MESSAGE: %s",
+                assistant_message.content,
+            )
             return {
                 "conversation_id": conversation.conversation_id,
                 "user_message": user_message,
@@ -791,6 +835,10 @@ class AIAssistantService:
             if owns_client and client is not None:
 
                 try:
+                    logger.info(
+                        "AI performance | Total request: %.2f seconds",
+                        time.perf_counter() - request_started,
+                    )
                     client.close()
 
                 except Exception:

@@ -87,6 +87,7 @@ def get_employees(
         .options(
             joinedload(Employee.department_info),
             joinedload(Employee.manager),
+            joinedload(Employee.user),
         )
     )
 
@@ -255,3 +256,17 @@ def update_employee_record(
     db.refresh(employee)
 
     return employee
+
+def get_active_departments(
+    db: Session,
+) -> list[Department]:
+    """
+    Retrieve all active departments ordered by name.
+    """
+
+    return (
+        db.query(Department)
+        .filter(Department.is_active.is_(True))
+        .order_by(Department.department_name.asc())
+        .all()
+    )

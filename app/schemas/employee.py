@@ -6,9 +6,10 @@ from pydantic import (
     ConfigDict,
     EmailStr,
     Field,
+    computed_field,
     model_validator,
-)
 
+)
 
 # --------------------------------------------------
 # EMPLOYEE CREATE
@@ -62,18 +63,23 @@ class EmployeeResponse(BaseModel):
     employee_code: str
     full_name: str
     email: str
+
     department: str | None = Field(
-    default=None,
-    validation_alias="department_display",
+        default=None,
+        validation_alias="department_display",
     )
+
     department_id: int | None
     job_title: str | None
     hire_date: date | None
     manager_employee_id: int | None
     is_active: bool
+
+    has_login_account: bool = False
+    login_account_active: bool | None = None
+
     created_at: datetime
     updated_at: datetime
-
 # --------------------------------------------------
 # EMPLOYEE LIST RESPONSE
 # --------------------------------------------------

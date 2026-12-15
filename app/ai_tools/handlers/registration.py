@@ -15,6 +15,7 @@ from app.ai_tools.handlers.leave_handlers import (
     get_authorized_leave_transactions,
     submit_leave_request_handler,
     decide_leave_request_handler,
+    get_team_pending_leave_requests_handler,
 )
 
 from app.ai_tools.handlers.document_handlers import (
@@ -47,6 +48,10 @@ def register_leave_handlers() -> None:
     tool_registry.register_handler(
         "get_my_leave_requests",
         get_my_leave_requests,
+    )
+    tool_registry.register_handler(
+        "get_team_pending_leave_requests",
+        get_team_pending_leave_requests_handler,
     )
     tool_registry.register_handler(
         "get_my_leave_balance",

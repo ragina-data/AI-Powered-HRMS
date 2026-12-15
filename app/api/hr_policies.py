@@ -15,12 +15,16 @@ from typing import Annotated
 from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.permissions import require_permission
 from app.db.session import get_db
 from app.models.user import User
+from app.models.hr_policy import HRPolicy
+from app.models.hr_policy_version import HRPolicyVersion
+from app.models.hr_policy_chunk import HRPolicyChunk
 
 from app.schemas.hr_policy import (
     HRPolicyCreate,
@@ -54,7 +58,76 @@ router = APIRouter(
     tags=["HR Policy Management"],
 )
 
+@router.get("")
+def get_hr_policies(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(
+        require_permission("policy.read")
+    ),
+):
+    """
+    Retrieve all HR policies, versions and document details.
 
+    Requires:
+        policy.read
+    """
+
+    policies = (
+        db.query(HRPolicy)
+        .order_by(HRPolicy.created_at.desc())
+        .all()
+    )
+
+    results = []
+
+    for policy in policies:
+        versions = (
+            db.query(HRPolicyVersion)
+            .filter(
+                HRPolicyVersion.policy_id == policy.policy_id
+            )
+            .order_by(HRPolicyVersion.version_number.desc())
+            .all()
+        )
+
+        version_results = []
+
+        for version in versions:
+            chunks_count = (
+                db.query(func.count(HRPolicyChunk.policy_chunk_id))
+                .filter(
+                    HRPolicyChunk.policy_version_id
+                    == version.policy_version_id
+                )
+                .scalar()
+            )
+
+            version_results.append({
+                "policy_version_id": version.policy_version_id,
+                "version_number": version.version_number,
+                "version_label": version.version_label,
+                "status": version.status,
+                "source_file_name": version.source_file_name,
+                "chunks_created": chunks_count,
+                "effective_from": version.effective_from,
+                "effective_to": version.effective_to,
+                "submitted_at": version.submitted_at,
+                "approved_at": version.approved_at,
+                "published_at": version.published_at,
+            })
+
+        results.append({
+            "policy_id": policy.policy_id,
+            "policy_code": policy.policy_code,
+            "policy_title": policy.policy_title,
+            "category": policy.category,
+            "description": policy.description,
+            "status": policy.status,
+            "created_at": policy.created_at,
+            "versions": version_results,
+        })
+
+    return results
 @router.post(
     "",
     response_model=HRPolicyCreateResponse,

@@ -164,6 +164,41 @@ GET_MY_LEAVE_REQUESTS = ToolDefinition(
         },
         "additionalProperties": False,
     },
+    required_permissions=(
+        "leave.read_self",
+        "leave.approve_team",
+        "leave.manage_all",
+    ),
+    category="leave",
+    operation_type="read",
+)
+
+GET_TEAM_PENDING_LEAVE_REQUESTS = ToolDefinition(
+    name="get_team_pending_leave_requests",
+    description=(
+        "Retrieve pending leave requests for employees "
+        "within the authenticated user's authorized visibility scope. "
+        "Managers can see their own team members' requests. "
+        "HR and admins can see organization-wide requests. "
+        "Employees can see only their own requests. "
+        "Return employee IDs, leave types, dates, requested days, "
+        "reasons, and request IDs. Never invent request information."
+    ),
+    parameters={
+        "type": "object",
+        "properties": {
+            "skip": {
+                "type": "integer",
+                "minimum": 0,
+            },
+            "limit": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100,
+            },
+        },
+        "additionalProperties": False,
+    },
     required_permissions=("leave.read_self",),
     category="leave",
     operation_type="read",
@@ -321,9 +356,15 @@ GET_AUTHORIZED_LEAVE_TRANSACTIONS = ToolDefinition(
 SUBMIT_LEAVE_REQUEST = ToolDefinition(
     name="submit_leave_request",
     description=(
-        "Submit a new leave application for the authenticated "
-        "employee. The HRMS validates eligibility, dates and "
-        "leave balance. A successful request starts as pending."
+        "Submit a new leave application for the authenticated employee. "
+        "Use the exact start and end dates explicitly provided by the employee. "
+        "Preserve the year, month, and day exactly as requested. "
+        "Never guess, substitute, or change a date or year. "
+        "Convert dates to YYYY-MM-DD format. "
+        "If the year is missing or ambiguous, ask the employee to clarify "
+        "before submitting the request. "
+        "The HRMS validates eligibility, notice periods, dates, and leave balance. "
+        "A successful request starts as pending."
     ),
     parameters={
         "type": "object",
@@ -623,6 +664,7 @@ TOOL_DEFINITIONS: dict[str, ToolDefinition] = {
         SEARCH_AUTHORIZED_EMPLOYEES,
 
         GET_MY_LEAVE_REQUESTS,
+        GET_TEAM_PENDING_LEAVE_REQUESTS,
         GET_MY_LEAVE_BALANCE,
         GET_AUTHORIZED_LEAVE_BALANCES,
         GET_MY_LEAVE_TRANSACTIONS,

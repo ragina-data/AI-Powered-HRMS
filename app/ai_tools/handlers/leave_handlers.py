@@ -9,9 +9,11 @@ from app.services.leave_service import (
     decide_leave_request,
     get_leave_balances_for_user,
     get_leave_transactions_for_user,
+    get_pending_leave_requests_for_user,
 )
 from app.repositories.leave_repository import (
     get_employee_leave_requests,
+    get_pending_leave_requests_for_employees,
 )
 
 
@@ -245,13 +247,24 @@ def submit_leave_request_handler(
     return submit_leave_request(
         db=db,
         employee_id=current_user.employee_id,
-        leave_type_code=leave_type,
-        start_date=start_date,
-        end_date=end_date,
+        leave_type_code=(
+            leave_type.strip().lower().removesuffix(" leave")
+        ),
+        start_date=(
+            date.fromisoformat(start_date)
+            if isinstance(start_date, str)
+            else start_date
+        ),
+        end_date=(
+            date.fromisoformat(end_date)
+            if isinstance(end_date, str)
+            else end_date
+        ),
         reason=reason,
         actor_user_id=current_user.user_id,
         medical_certificate_submitted=medical_certificate_submitted,
     )
+
 
 
 # ============================================================
@@ -290,3 +303,27 @@ def decide_leave_request_handler(
         actor_user_id=current_user.user_id,
         can_manage_all=can_manage_all,
     )
+
+
+def get_team_pending_leave_requests_handler(
+    db: Session,
+    current_user: User,
+    skip: int = 0,
+    limit: int = 100,
+) -> dict:
+    """Retrieve pending leave requests within the user's authorized scope."""
+
+    requests = get_pending_leave_requests_for_user(
+        db=db,
+        current_user=current_user,
+        skip=skip,
+        limit=limit,
+    )
+
+    return {
+        "total_returned": len(requests),
+        "leave_requests": [
+            serialize_leave_request(item)
+            for item in requests
+        ],
+    }

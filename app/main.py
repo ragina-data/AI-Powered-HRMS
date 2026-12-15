@@ -9,7 +9,7 @@ from app.api.documents import router as document_router
 from contextlib import asynccontextmanager
 from app.api.ai_assistant import router as ai_assistant_router
 from app.api.hr_policies import router as hr_policy_router
-
+from fastapi.middleware.cors import CORSMiddleware
 
 from app.ai_tools.handlers.registration import register_all_handlers
 @asynccontextmanager
@@ -29,7 +29,16 @@ app = FastAPI(
     version="1.0.0",
     lifespan=lifespan,
 )
-
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 # Register authentication router
 app.include_router(auth_router)
 # Register employee management router

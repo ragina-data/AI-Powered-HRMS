@@ -1,0 +1,76 @@
+1. Employee submits a leave request.
+2. System identifies the employee's reporting manager using manager_employee_id.
+3. The request appears in the manager's pending approvals.
+4. Manager approves or rejects the request.
+5. HR can review and approve requests independently when authorized.
+6. Once approved, the system records the approval, deducts applicable leave balance and creates a leave transaction.
+Important: HR should not need to be an employee's direct reporting manager to approve organizational leave. HR's leave.manage_all permission provides the broader administrative authority.
+4. My recommendation
+For our AI-Powered HRMS, let's implement:
+- Manager approval for direct reports.
+- HR approval for all employees.
+- Admin approval for administrative oversight.
+- No employee self-approval.
+- Leave balance deduction only after approval.
+
+from sqlalchemy import (
+    BigInteger,
+    Column,
+    DateTime,
+    ForeignKey,
+    String,
+    text,
+)
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import relationship
+
+from app.db.session import Base
+
+
+class AuditLog(Base):
+    __tablename__ = "audit_logs"
+
+    audit_log_id = Column(
+        BigInteger,
+        primary_key=True,
+        autoincrement=True,
+    )
+
+    actor_user_id = Column(
+        BigInteger,
+        ForeignKey(
+            "users.user_id",
+            ondelete="SET NULL",
+            onupdate="NO ACTION",
+        ),
+        nullable=True,
+    )
+
+    action = Column(
+        String(100),
+        nullable=False,
+    )
+
+    entity_type = Column(
+        String(100),
+        nullable=True,
+    )
+
+    entity_id = Column(
+        String(100),
+        nullable=True,
+    )
+
+    details = Column(
+        JSONB,
+        nullable=False,
+        server_default=text("'{}'::jsonb"),
+    )
+
+    created_at = Column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=text("CURRENT_TIMESTAMP"),
+    )
+
+    actor = relationship("User")
