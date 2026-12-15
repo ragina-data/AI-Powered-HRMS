@@ -6,6 +6,18 @@ from app.api.employees import router as employee_router
 from app.api.users import router as user_router
 from app.api.leaves import router as leave_router
 from app.api.documents import router as document_router
+from contextlib import asynccontextmanager
+from app.api.ai_assistant import router as ai_assistant_router
+from app.api.hr_policies import router as hr_policy_router
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.ai_tools.handlers.registration import register_all_handlers
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Register all implemented AI tool handlers once
+    register_all_handlers()
+
+    yield
 
 app = FastAPI(
     title="AI-Powered HRMS Virtual Assistant",
@@ -15,8 +27,18 @@ app = FastAPI(
         "helping them navigate HR processes and policies with ease."
     ),
     version="1.0.0",
+    lifespan=lifespan,
 )
-
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 # Register authentication router
 app.include_router(auth_router)
 # Register employee management router
@@ -39,6 +61,17 @@ app.include_router(
     document_router,
     prefix="/api/v1",
 )
+# Register AI Assistant router
+app.include_router(
+    ai_assistant_router,
+    prefix="/api/v1",
+)
+# Register HR Policy Management router
+app.include_router(
+    hr_policy_router,
+    prefix="/api/v1",
+)
+
 
 @app.get("/")
 def home():

@@ -48,10 +48,14 @@ from app.repositories.leave_repository import (
     get_employee_leave_balance,
     get_leave_balances_for_employees,
     get_leave_transactions_for_employees,
+    get_or_create_casual_leave_balance_for_update,
+    get_public_holidays,
+    get_pending_leave_requests_for_employees,
 )
 from app.services.employee_service import (
     get_employee_visibility_scope,
 )
+from app.models.leave_request import LeaveRequest
 # ============================================================
 # LEAVE POLICY CONFIGURATION
 # ============================================================
@@ -131,7 +135,8 @@ def validate_leave_application(
         Validated employee, leave type and requested days.
 
     Date calculation:
-        Inclusive calendar days.
+        Casual leave: weekdays excluding configured UAE public holidays.
+        Other leave types: inclusive calendar days.
     """
 
     # --------------------------------------------------------
@@ -202,7 +207,10 @@ def validate_leave_application(
     minimum_notice_days = (
         leave_type.min_notice_calendar_days
     )
-
+    print("DEBUG today:", today)
+    print("DEBUG start_date:", start_date)
+    print("DEBUG notice_days:", notice_days)
+    print("DEBUG minimum_notice_days:", minimum_notice_days)
     if notice_days < minimum_notice_days:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -214,13 +222,36 @@ def validate_leave_application(
         )
 
     # --------------------------------------------------------
-    # STEP 6: Calculate requested calendar days.
+    # STEP 6: Calculate requested leave days.
     # --------------------------------------------------------
 
-    days_requested = Decimal(
-        (end_date - start_date).days + 1
-    )
+    if normalized_leave_type == "casual":
 
+        days_by_service_year = count_casual_leave_working_days(
+            db=db,
+            hire_date=employee.hire_date,
+            start_date=start_date,
+            end_date=end_date,
+        )
+
+        days_requested = sum(
+            days_by_service_year.values(),
+            Decimal("0"),
+        )
+
+        if days_requested <= Decimal("0"):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=(
+                    "Casual leave must include at least "
+                    "one working day"
+                ),
+            )
+
+    else:
+        days_requested = Decimal(
+            (end_date - start_date).days + 1
+        )
     # --------------------------------------------------------
     # STEP 7: Validate maximum consecutive leave days.
     # --------------------------------------------------------
@@ -311,6 +342,10 @@ def submit_leave_request(
         start_date=start_date,
         end_date=end_date,
     )
+    employee = validation["employee"]
+    leave_type = validation["leave_type"]
+    days_requested = validation["days_requested"]
+
     if (
         medical_certificate_submitted
         and leave_type.leave_type_code != "sick"
@@ -318,11 +353,7 @@ def submit_leave_request(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Medical certificate submission applies only to sick leave",
-    )
-
-    employee = validation["employee"]
-    leave_type = validation["leave_type"]
-    days_requested = validation["days_requested"]
+        )
 
     try:
 
@@ -755,22 +786,39 @@ def decide_leave_request(
 
             # Split leave using employee service years.
 
-            days_by_service_year = split_leave_days_by_service_year(
-                hire_date=requesting_employee.hire_date,
-                start_date=leave_request.start_date,
-                end_date=leave_request.end_date,
-            )
+            # Calculate leave days by employee service year.
+
+            if leave_request.leave_type == "casual":
+                days_by_service_year = count_casual_leave_working_days(
+                    db=db,
+                    hire_date=requesting_employee.hire_date,
+                    start_date=leave_request.start_date,
+                    end_date=leave_request.end_date,
+                )
+            else:
+                days_by_service_year = split_leave_days_by_service_year(
+                    hire_date=requesting_employee.hire_date,
+                    start_date=leave_request.start_date,
+                    end_date=leave_request.end_date,
+                )
 
             for balance_year, requested_days in sorted(
                 days_by_service_year.items()
             ):
-
-                leave_balance = get_employee_leave_balance_for_update(
-                    db=db,
-                    employee_id=leave_request.employee_id,
-                    leave_type=leave_request.leave_type,
-                    balance_year=balance_year,
-                )
+                if leave_request.leave_type == "casual":
+                    leave_balance = get_or_create_casual_leave_balance_for_update(
+                        db=db,
+                        employee_id=leave_request.employee_id,
+                        balance_year=balance_year,
+                        effective_on=leave_request.start_date,
+                    )
+                else:
+                    leave_balance = get_employee_leave_balance_for_update(
+                        db=db,
+                        employee_id=leave_request.employee_id,
+                        leave_type=leave_request.leave_type,
+                        balance_year=balance_year,
+                    )
 
                 if leave_balance is None:
                     raise HTTPException(
@@ -1133,7 +1181,70 @@ def get_employee_service_year_period(
         "end_date": period_end,
     }
 
+def count_casual_leave_working_days(
+    db: Session,
+    hire_date: date,
+    start_date: date,
+    end_date: date,
+    region: str | None = None,
+) -> dict[int, Decimal]:
+    """
+    Count casual leave working days by employee service year.
 
+    Excludes Saturdays, Sundays and active UAE public holidays.
+    """
+
+    if start_date < hire_date:
+        raise ValueError(
+            "Leave cannot start before employee hire date"
+        )
+
+    if end_date < start_date:
+        raise ValueError(
+            "Leave end date cannot be before start date"
+        )
+
+    public_holidays = get_public_holidays(
+        db=db,
+        start_date=start_date,
+        end_date=end_date,
+        country_code="AE",
+        region=region,
+    )
+
+    holiday_dates = {
+        holiday.holiday_date
+        for holiday in public_holidays
+    }
+
+    days_by_service_year: dict[int, Decimal] = {}
+
+    current_date = start_date
+
+    while current_date <= end_date:
+
+        period = get_employee_service_year_period(
+            hire_date=hire_date,
+            reference_date=current_date,
+        )
+
+        balance_year = period["balance_year"]
+
+        is_weekday = current_date.weekday() < 5
+        is_public_holiday = current_date in holiday_dates
+
+        if is_weekday and not is_public_holiday:
+            days_by_service_year[balance_year] = (
+                days_by_service_year.get(
+                    balance_year,
+                    Decimal("0"),
+                )
+                + Decimal("1")
+            )
+
+        current_date += timedelta(days=1)
+
+    return days_by_service_year
 # ============================================================
 # 7. SPLIT LEAVE DAYS BY EMPLOYEE SERVICE YEAR
 # ============================================================
@@ -2449,6 +2560,67 @@ def get_leave_balances_for_user(
         db=db,
         employee_ids=authorized_employee_ids,
         balance_year=balance_year,
+    )
+
+def get_pending_leave_requests_for_user(
+    db: Session,
+    current_user: User,
+    skip: int = 0,
+    limit: int = 100,
+) -> list[LeaveRequest]:
+    """
+    Retrieve pending leave requests within the
+    authenticated user's employee visibility scope.
+    """
+
+    if skip < 0 or limit < 1 or limit > 100:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid pagination parameters",
+        )
+
+    visibility_scope = get_employee_visibility_scope(
+        current_user
+    )
+
+    own_employee_id = visibility_scope.get("employee_id")
+
+    reporting_scope_manager_id = visibility_scope.get(
+        "reporting_scope_manager_id"
+    )
+
+    authorized_employee_ids = []
+
+    employee_offset = 0
+    employee_batch_size = 500
+
+    while True:
+        employees, total_count = get_employees(
+            db=db,
+            employee_id=own_employee_id,
+            reporting_scope_manager_id=reporting_scope_manager_id,
+            skip=employee_offset,
+            limit=employee_batch_size,
+        )
+
+        if not employees:
+            break
+
+        authorized_employee_ids.extend(
+            employee.employee_id
+            for employee in employees
+        )
+
+        employee_offset += len(employees)
+
+        if employee_offset >= total_count:
+            break
+
+    return get_pending_leave_requests_for_employees(
+        db=db,
+        employee_ids=authorized_employee_ids,
+        skip=skip,
+        limit=limit,
     )
 
 # ============================================================

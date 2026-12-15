@@ -37,7 +37,7 @@ from app.api.permissions import (
 )
 from app.db.session import get_db
 from app.models.user import User
-
+from app.schemas.department import DepartmentResponse
 from app.schemas.employee import (
     EmployeeCreate,
     EmployeeUpdate,
@@ -45,13 +45,14 @@ from app.schemas.employee import (
     EmployeeListResponse,
     EmployeeStatusUpdate,
 )
-
+from app.schemas.department import DepartmentResponse
 from app.services.employee_service import (
     create_employee,
     update_employee,
     get_employees_for_user,
     get_employee_for_user,
     update_employee_status,
+    get_active_departments_for_registration,
 )
 
 
@@ -94,7 +95,23 @@ def create_employee_endpoint(
         actor_user_id=current_user.user_id,
     )
 
+@router.get(
+    "/departments/active",
+    response_model=list[DepartmentResponse],
+)
+def list_active_departments(
+    db: Annotated[Session, Depends(get_db)],
+    current_user: Annotated[
+        User,
+        Depends(require_permission("employee.manage")),
+    ],
+):
+    """
+    Retrieve active departments for employee registration.
+    Accessible to Admin and HR users.
+    """
 
+    return get_active_departments_for_registration(db)
 # ============================================================
 # 2. LIST EMPLOYEES
 # ============================================================
@@ -146,8 +163,26 @@ def list_employees(
         limit=limit,
     )
 
+    employee_responses = []
+
+    for employee in employees:
+            employee_response = EmployeeResponse.model_validate(employee)
+
+            employee_response = employee_response.model_copy(
+                update={
+                    "has_login_account": employee.user is not None,
+                    "login_account_active": (
+                        employee.user.is_active
+                        if employee.user is not None
+                        else None
+                    ),
+                }
+            )
+
+            employee_responses.append(employee_response)
+
     return EmployeeListResponse(
-        items=employees,
+        items=employee_responses,
         total=total,
         skip=skip,
         limit=limit,

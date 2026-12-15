@@ -29,10 +29,10 @@ from sqlalchemy.orm import Session
 from app.models.audit_log import AuditLog
 from app.models.employee import Employee
 from app.models.user_session import UserSession
-
 from app.repositories.employee_repository import (
     create_employee_record,
     email_exists,
+    get_active_departments,
     get_department_by_id,
     get_employee_by_id,
     get_employee_by_email,
@@ -663,3 +663,16 @@ def update_employee_status(
     except Exception:
         db.rollback()
         raise
+
+# ============================================================
+# 10. GET ACTIVE DEPARTMENTS
+# ============================================================
+
+def get_active_departments_for_registration(
+    db: Session,
+):
+    """
+    Retrieve active departments for employee registration.
+    """
+
+    return get_active_departments(db)
