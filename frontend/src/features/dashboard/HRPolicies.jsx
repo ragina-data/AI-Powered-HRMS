@@ -4,7 +4,18 @@ import {
   createHRPolicy,
   uploadHRPolicyDocument,
   getHRPolicies,
+  submitHRPolicyForReview,
+  approveHRPolicy,
+  publishHRPolicy,
 } from "../../services/hrPolicyService";
+
+// Remove the generated storage ID from filenames for display.
+const getDisplayFileName = (fileName) => {
+  if (!fileName) return "No document uploaded";
+
+  return fileName.replace(/^[a-f0-9]{32}_/i, "");
+};
+
 function HRPolicies() {
   const [form, setForm] = useState({
     policy_code: "",
@@ -20,33 +31,39 @@ function HRPolicies() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [createdPolicy, setCreatedPolicy] = useState(null);
+
   const [policies, setPolicies] = useState([]);
   const [loadingPolicies, setLoadingPolicies] = useState(false);
+  const [actionLoading, setActionLoading] = useState(null);
+  const [effectiveDates, setEffectiveDates] = useState({});
+
+  const loadPolicies = async () => {
+    setLoadingPolicies(true);
+
+    try {
+      const data = await getHRPolicies();
+      setPolicies(data);
+    } catch (err) {
+      console.error("Load HR policies error:", err);
+      setError(
+        err.response?.data?.detail || "Unable to load HR policies."
+      );
+    } finally {
+      setLoadingPolicies(false);
+    }
+  };
+
+  useEffect(() => {
+    loadPolicies();
+  }, []);
+
   const handleChange = (e) => {
     setForm({
       ...form,
       [e.target.name]: e.target.value,
     });
   };
-  const loadPolicies = async () => {
-  setLoadingPolicies(true);
 
-  try {
-    const data = await getHRPolicies();
-    setPolicies(data);
-  } catch (err) {
-    console.error("Load HR policies error:", err);
-    setError(
-      err.response?.data?.detail ||
-      "Unable to load HR policies."
-    );
-  } finally {
-    setLoadingPolicies(false);
-  }
-  };
-  useEffect(() => {
-      loadPolicies();
-  }, []);
   const handleSubmit = async (e) => {
     e.preventDefault();
 
@@ -54,11 +71,9 @@ function HRPolicies() {
     setMessage("");
     setError("");
 
-
     try {
       const policy = await createHRPolicy(form);
-
-     let result = null;
+      let result = null;
 
       if (file) {
         result = await uploadHRPolicyDocument(
@@ -76,7 +91,8 @@ function HRPolicies() {
         version_label: policy.version_label,
         status: result?.status || policy.status || "draft",
         chunks_created: result?.chunks_created || 0,
-        source_file_name: result?.source_file_name || "No document uploaded",
+        source_file_name:
+          result?.source_file_name || file?.name || null,
       });
 
       setMessage(
@@ -97,9 +113,9 @@ function HRPolicies() {
       setFile(null);
       e.target.reset();
 
+      await loadPolicies();
     } catch (err) {
       console.error("HR policy error:", err);
-
       setError(
         err.response?.data?.detail ||
         "Unable to create or upload the HR policy."
@@ -109,41 +125,167 @@ function HRPolicies() {
     }
   };
 
+  const handlePolicyAction = async (
+    policyVersionId,
+    action,
+    callback
+  ) => {
+    setActionLoading(`${policyVersionId}-${action}`);
+    setMessage("");
+    setError("");
+
+    try {
+      await callback();
+
+      setMessage(`Policy ${action} completed successfully.`);
+      await loadPolicies();
+    } catch (err) {
+      console.error(`Policy ${action} error:`, err);
+      setError(
+        err.response?.data?.detail ||
+        `Unable to ${action} the policy.`
+      );
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const handleSubmitForReview = (versionId) => {
+    handlePolicyAction(
+      versionId,
+      "submission",
+      () => submitHRPolicyForReview(versionId)
+    );
+  };
+
+  const handleApprove = (versionId) => {
+    if (!window.confirm("Are you sure you want to approve this policy?")) {
+      return;
+    }
+
+    handlePolicyAction(
+      versionId,
+      "approval",
+      () => approveHRPolicy(versionId)
+    );
+  };
+
+  const handlePublish = (versionId) => {
+    const dates = effectiveDates[versionId] || {};
+
+    if (!dates.effectiveFrom) {
+      setError("Please select an effective-from date before publishing.");
+      return;
+    }
+
+    if (
+      dates.effectiveTo &&
+      dates.effectiveTo < dates.effectiveFrom
+    ) {
+      setError(
+        "Effective-to date cannot be earlier than effective-from date."
+      );
+      return;
+    }
+
+    if (!window.confirm("Are you sure you want to publish this policy?")) {
+      return;
+    }
+
+    handlePolicyAction(
+      versionId,
+      "publication",
+      () =>
+        publishHRPolicy(
+          versionId,
+          dates.effectiveFrom,
+          dates.effectiveTo || null
+        )
+    );
+  };
+
+  const updateEffectiveDate = (versionId, field, value) => {
+    setEffectiveDates((previous) => ({
+      ...previous,
+      [versionId]: {
+        ...previous[versionId],
+        [field]: value,
+      },
+    }));
+  };
+
+  const totalPolicies = policies.length;
+
+  const publishedPolicies = policies.reduce(
+    (count, policy) =>
+      count +
+      (policy.versions || []).filter(
+        (version) => version.status === "published"
+      ).length,
+    0
+  );
+
+  const draftPolicies = policies.reduce(
+    (count, policy) =>
+      count +
+      (policy.versions || []).filter(
+        (version) => version.status === "draft"
+      ).length,
+    0
+  );
+
+  const pendingPolicies = policies.reduce(
+    (count, policy) =>
+      count +
+      (policy.versions || []).filter(
+        (version) => version.status === "pending_review"
+      ).length,
+    0
+  );
 
   return (
     <div className="hr-policies-page">
       <div className="hr-page-header">
         <div>
           <h2>HR Policy Management</h2>
-          <p>Create, upload and manage your organization's HR policies.</p>
+          <p>
+            Create, upload, review and publish your organization's HR policies.
+          </p>
         </div>
         <span className="hr-page-label">ADMINISTRATION</span>
       </div>
 
+      {/* Policy Statistics */}
       <div className="policy-stats">
         <div className="policy-stat-card">
           <span>Total Policies</span>
-          <h3>{policies.length}</h3>
+          <h3>{totalPolicies}</h3>
         </div>
+
         <div className="policy-stat-card">
-          <span>Published</span>
-          <h3>{policies.filter(p => p.status === "published").length}</h3>
+          <span>Published Versions</span>
+          <h3>{publishedPolicies}</h3>
         </div>
+
         <div className="policy-stat-card">
-          <span>Drafts</span>
-          <h3>{policies.filter(p => p.status === "draft").length}</h3>
+          <span>Draft Versions</span>
+          <h3>{draftPolicies}</h3>
         </div>
+
         <div className="policy-stat-card">
-          <span>Archived</span>
-          <h3>{policies.filter(p => p.status === "archived").length}</h3>
+          <span>Pending Review</span>
+          <h3>{pendingPolicies}</h3>
         </div>
       </div>
 
+      {/* Create Policy */}
       <section className="policy-section">
         <div className="policy-section-header">
           <div>
             <h3>Create New Policy</h3>
-            <p>Enter policy details and upload the supporting document.</p>
+            <p>
+              Enter policy details and upload the supporting document.
+            </p>
           </div>
         </div>
 
@@ -219,7 +361,9 @@ function HRPolicies() {
                 accept=".pdf,.docx"
                 onChange={(e) => setFile(e.target.files[0] || null)}
               />
-              <small>Upload the policy document for processing and indexing.</small>
+              <small>
+                Upload the policy document for processing and indexing.
+              </small>
             </div>
           </div>
 
@@ -238,23 +382,35 @@ function HRPolicies() {
         {createdPolicy && (
           <div className="created-policy">
             <h4>Recently Created Policy</h4>
-            <p><strong>Policy:</strong> {createdPolicy.policy_code} – {createdPolicy.policy_title}</p>
+            <p>
+              <strong>Policy:</strong>{" "}
+              {createdPolicy.policy_code} – {createdPolicy.policy_title}
+            </p>
             <p><strong>Category:</strong> {createdPolicy.category}</p>
             <p><strong>Version:</strong> {createdPolicy.version_label}</p>
             <p><strong>Status:</strong> {createdPolicy.status}</p>
-            <p><strong>Document:</strong> {createdPolicy.source_file_name}</p>
+            <p>
+              <strong>Document:</strong>{" "}
+              {getDisplayFileName(createdPolicy.source_file_name)}
+            </p>
             <p><strong>Text Chunks:</strong> {createdPolicy.chunks_created}</p>
           </div>
         )}
       </section>
 
+      {/* Policy Library and Approval Workflow */}
       <section className="policy-section">
         <div className="policy-section-header">
           <div>
-            <h3>Policy Library</h3>
-            <p>View your existing policies and their document versions.</p>
+            <h3>Policy Library and Approval</h3>
+            <p>
+              Review policy versions, approve and publish policies.
+            </p>
           </div>
-          <span className="policy-count">{policies.length} Policies</span>
+
+          <span className="policy-count">
+            {policies.length} Policies
+          </span>
         </div>
 
         {loadingPolicies ? (
@@ -267,38 +423,158 @@ function HRPolicies() {
               <div className="policy-library-card" key={policy.policy_id}>
                 <div className="policy-card-header">
                   <div>
-                    <span className="policy-code">{policy.policy_code}</span>
+                    <span className="policy-code">
+                      {policy.policy_code}
+                    </span>
                     <h4>{policy.policy_title}</h4>
                     <p>{policy.category}</p>
                   </div>
-                  <span className={`policy-status ${policy.status}`}>
-                    {policy.status}
-                  </span>
+
+                  {/* Card-level status removed to avoid duplicate badges. */}
                 </div>
 
                 <div className="policy-versions">
                   <h5>Document Versions</h5>
 
-                  {(policy.versions || []).map((version) => (
-                    <div
-                      className="policy-version-row"
-                      key={version.policy_version_id}
-                    >
-                      <div>
-                        <strong>Version {version.version_label}</strong>
-                        <p>{version.source_file_name || "No document uploaded"}</p>
+                  {(policy.versions || []).map((version) => {
+                    const versionId = version.policy_version_id;
+                    const status = version.status?.toLowerCase();
+                    const dates = effectiveDates[versionId] || {};
+
+                    const isBusy = actionLoading?.startsWith(
+                      `${versionId}-`
+                    );
+
+                    return (
+                      <div
+                        className="policy-version-row"
+                        key={versionId}
+                      >
+                        <div className="policy-version-info">
+                          <strong>
+                            Version {version.version_label}
+                          </strong>
+
+                          <p className="policy-document-name">
+                            {getDisplayFileName(version.source_file_name)}
+                          </p>
+
+                          <div className="policy-version-details">
+                            <span className={`policy-status ${status}`}>
+                              {version.status}
+                            </span>
+                            <small>
+                              {version.chunks_created} chunks
+                            </small>
+                          </div>
+
+                          {version.submitted_at && (
+                            <small>
+                              Submitted:{" "}
+                              {new Date(version.submitted_at).toLocaleString()}
+                            </small>
+                          )}
+
+                          {version.approved_at && (
+                            <small>
+                              Approved:{" "}
+                              {new Date(version.approved_at).toLocaleString()}
+                            </small>
+                          )}
+
+                          {version.published_at && (
+                            <small>
+                              Published:{" "}
+                              {new Date(version.published_at).toLocaleString()}
+                            </small>
+                          )}
+                        </div>
+
+                        <div className="policy-workflow-actions">
+                          {status === "draft" && (
+                            <button
+                              type="button"
+                              className="policy-submit-button"
+                              disabled={Boolean(actionLoading)}
+                              onClick={() =>
+                                handleSubmitForReview(versionId)
+                              }
+                            >
+                              {isBusy ? "Processing..." : "Submit for Review"}
+                            </button>
+                          )}
+
+                          {status === "pending_review" && (
+                            <button
+                              type="button"
+                              className="policy-submit-button"
+                              disabled={Boolean(actionLoading)}
+                              onClick={() => handleApprove(versionId)}
+                            >
+                              {isBusy ? "Processing..." : "Approve Policy"}
+                            </button>
+                          )}
+
+                          {status === "approved" && (
+                            <div className="policy-publish-controls">
+                              <label>
+                                Effective From
+                                <input
+                                  type="date"
+                                  value={dates.effectiveFrom || ""}
+                                  onChange={(e) =>
+                                    updateEffectiveDate(
+                                      versionId,
+                                      "effectiveFrom",
+                                      e.target.value
+                                    )
+                                  }
+                                />
+                              </label>
+
+                              <label>
+                                Effective To (Optional)
+                                <input
+                                  type="date"
+                                  value={dates.effectiveTo || ""}
+                                  onChange={(e) =>
+                                    updateEffectiveDate(
+                                      versionId,
+                                      "effectiveTo",
+                                      e.target.value
+                                    )
+                                  }
+                                />
+                              </label>
+
+                              <button
+                                type="button"
+                                className="policy-submit-button"
+                                disabled={Boolean(actionLoading)}
+                                onClick={() => handlePublish(versionId)}
+                              >
+                                {isBusy ? "Publishing..." : "Publish Policy"}
+                              </button>
+                            </div>
+                          )}
+                        </div>
                       </div>
-                      <div className="policy-version-details">
-                        <span>{version.status}</span>
-                        <small>{version.chunks_created} chunks</small>
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             ))}
           </div>
         )}
+
+        <button
+          type="button"
+          className="policy-submit-button"
+          onClick={loadPolicies}
+          disabled={loadingPolicies}
+        >
+          {loadingPolicies ? "Refreshing..." : "Refresh Policies"}
+        </button>
       </section>
     </div>
   );
