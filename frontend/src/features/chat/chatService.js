@@ -1,11 +1,9 @@
+
 import api from "../../services/api";
 
 // Create a new AI conversation
 export const createConversation = async (title) => {
-  const response = await api.post("/ai/conversations", {
-    title,
-  });
-
+  const response = await api.post("/ai/conversations", { title });
   return response.data;
 };
 
@@ -17,7 +15,6 @@ export const getConversations = async () => {
       limit: 100,
     },
   });
-
   return response.data;
 };
 
@@ -26,34 +23,40 @@ export const getConversation = async (conversationId) => {
   const response = await api.get(
     `/ai/conversations/${conversationId}`
   );
-
   return response.data;
 };
+
 // Send a message to the AI Assistant
 export const sendMessage = async (conversationId, message) => {
   const response = await api.post("/ai/chat", {
     conversation_id: conversationId,
     message,
   });
-
   return response.data;
 };
 
-
-
-
+// Connect to the AI Assistant WebSocket
 export const connectToAssistantWebSocket = (
   accessToken,
   conversationId,
   onMessage
 ) => {
   return new Promise((resolve, reject) => {
-    const socket = new WebSocket(
-      "ws://localhost:8000/api/v1/ai/ws"
-    );
+    const apiUrl =
+      import.meta.env.VITE_API_BASE_URL ||
+      "http://localhost:8000/api/v1";
+
+    const wsUrl = apiUrl
+      .replace(/^https:/, "wss:")
+      .replace(/^http:/, "ws:")
+      .replace(/\/+$/, "")
+      .replace(/\/api\/v1$/, "/api/v1/ai/ws");
+
+    const socket = new WebSocket(wsUrl);
 
     socket.onopen = () => {
       console.log("WebSocket opened. Sending authentication message.");
+
       socket.send(
         JSON.stringify({
           access_token: accessToken,
@@ -84,25 +87,24 @@ export const connectToAssistantWebSocket = (
       reject(new Error("WebSocket connection failed."));
     };
 
-    socket.onclose = () => {
-      console.log("AI Assistant WebSocket disconnected.");
+    socket.onclose = (event) => {
+      console.log(
+        "AI Assistant WebSocket disconnected.",
+        event.code,
+        event.reason
+      );
     };
   });
 };
 
-
+// Send a WebSocket message
 export const sendWebSocketMessage = (socket, message) => {
   if (!socket || socket.readyState !== WebSocket.OPEN) {
     throw new Error("WebSocket connection is not open.");
   }
 
-  socket.send(
-    JSON.stringify({
-      message,
-    })
-  );
+  socket.send(JSON.stringify({ message }));
 };
-
 
 // Reject a pending AI tool execution
 export const rejectToolExecution = async (
@@ -112,10 +114,8 @@ export const rejectToolExecution = async (
   const response = await api.post(
     `/ai/conversations/${conversationId}/tool-executions/${executionId}/reject`
   );
-
   return response.data;
 };
-
 
 // Confirm a pending AI tool execution
 export const confirmToolExecution = async (
@@ -125,6 +125,5 @@ export const confirmToolExecution = async (
   const response = await api.post(
     `/ai/conversations/${conversationId}/tool-executions/${executionId}/confirm`
   );
-
   return response.data;
 };
