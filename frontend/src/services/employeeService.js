@@ -38,3 +38,9 @@ export const createEmployeeAccount = async (accountData) => {
 
   return response.data;
 };
+
+// Retrieve the authenticated employee's own profile.
+export const getMyEmployeeProfile = async () => {
+  const response = await api.get("/employees/me");
+  return response.data;
+};

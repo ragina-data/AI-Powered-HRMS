@@ -26,23 +26,25 @@ from app.ai_tools.executor import execute_tool_call
 from app.ai_tools.registry import (
     build_gemini_tools,
     tool_registry,
-)
+)#These Conncetions are used to connect the AI Assistant Service with the tool registry and executor,
+#enabling it to manage tool definitions and execute tool calls securely.
 from app.api.permissions import user_has_permission
 from app.models.ai_message import AIMessage
 from app.models.user import User
 from app.repositories import ai_assistant_repository as repository
 from app.services.gemini_client import GeminiClient
+#Connects the assistant to your Gemini integration.
 from app.services.hr_policy_service import (
     format_policy_context,
     retrieve_relevant_policy_chunks,
 )
-
+#Connects the assistant to  RAG implementation.
 
 logger = logging.getLogger(__name__)
 
 MAX_TOOL_ROUNDS = 5
 CONTEXT_MESSAGE_LIMIT = 30
-
+#controls how many recent messages are loaded
 
 # ------------------------------------------------------------
 # POLICY QUESTION DETECTION
