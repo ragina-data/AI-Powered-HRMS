@@ -1751,6 +1751,7 @@ def accrue_annual_leave_for_employee(
     db: Session,
     employee_id: int,
     as_of_date: date | None = None,
+    commit: bool = True,
 ) -> dict:
     """
     Accrue annual leave for one employee.
@@ -2031,9 +2032,9 @@ def accrue_annual_leave_for_employee(
         # STEP 7: COMMIT ALL OPERATIONS ATOMICALLY
         # ----------------------------------------------------
 
-        db.commit()
-
-        db.refresh(current_balance)
+        if commit:
+            db.commit()
+            db.refresh(current_balance)
 
         # ----------------------------------------------------
         # STEP 8: RETURN ACCRUAL SUMMARY
