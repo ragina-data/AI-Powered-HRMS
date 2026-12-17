@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useSelector } from "react-redux";
 import { useDispatch } from "react-redux";
 import { logout } from "../features/auth/authSlice";
-import Profile from "../features/dashboard/Profile";
+import Profile from "../features/dashboard/profile";
 import LeaveManagement from "../features/dashboard/LeaveManagement";
 import HRPolicies from "../features/dashboard/HRPolicies";
 import Documents from "../features/dashboard/Documents";
