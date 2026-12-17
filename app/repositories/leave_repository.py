@@ -26,6 +26,7 @@ Concurrency:
 
 from sqlalchemy import case, or_
 from sqlalchemy.orm import Session
+from sqlalchemy.orm import selectinload
 
 from app.repositories.employee_repository import (
     get_employee_by_id,
@@ -447,6 +448,51 @@ def get_pending_leave_requests_for_employees(
             LeaveRequest.employee_id.in_(employee_ids),
             LeaveRequest.status == "pending",
         )
+        .order_by(
+            LeaveRequest.submitted_at.desc(),
+            LeaveRequest.leave_request_id.desc(),
+        )
+        .offset(skip)
+        .limit(limit)
+        .all()
+    )
+
+def get_leave_requests_for_employees(
+    db: Session,
+    employee_ids: list[int],
+    status_filter: str | None = None,
+    leave_type: str | None = None,
+    skip: int = 0,
+    limit: int = 100,
+) -> list[LeaveRequest]:
+
+    if not employee_ids:
+        return []
+
+    query = (
+        db.query(LeaveRequest)
+        .options(
+            selectinload(LeaveRequest.approvals).selectinload(
+                LeaveApproval.approver_employee
+            )
+        )
+        .filter(
+            LeaveRequest.employee_id.in_(employee_ids)
+        )
+    )
+
+    if status_filter:
+        query = query.filter(
+            LeaveRequest.status == status_filter
+        )
+
+    if leave_type:
+        query = query.filter(
+            LeaveRequest.leave_type == leave_type
+        )
+
+    return (
+        query
         .order_by(
             LeaveRequest.submitted_at.desc(),
             LeaveRequest.leave_request_id.desc(),

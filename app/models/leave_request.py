@@ -87,3 +87,19 @@ class LeaveRequest(Base):
         "LeaveTransaction",
         back_populates="leave_request",
     )
+    approvals = relationship(
+        "LeaveApproval",
+        back_populates="leave_request",
+        order_by="LeaveApproval.decided_at.desc()",
+    )
+    @property
+    def approver_name(self):
+        if not self.approvals:
+            return None
+
+        latest_approval = self.approvals[0]
+
+        if latest_approval.approver_employee:
+            return latest_approval.approver_employee.full_name
+
+        return None

@@ -57,6 +57,7 @@ from app.services.leave_service import (
     decide_leave_request,
     get_leave_balances_for_user,
     get_leave_transactions_for_user,
+    get_leave_requests_for_user,
 )
 
 
@@ -149,7 +150,41 @@ def get_my_leave_requests(
         limit=limit,
     )
 
+@router.get(
+    "/requests",
+    response_model=list[LeaveRequestResponse],
+)
+def get_authorized_leave_requests(
+    db: Annotated[Session, Depends(get_db)],
+    current_user: Annotated[
+        User,
+        Depends(
+            require_permission(
+                "employee.read_team",
+                "leave.manage_all",
+            )
+        ),
+    ],
+    status_filter: Annotated[str | None, Query()] = None,
+    leave_type: Annotated[str | None, Query()] = None,
+    skip: Annotated[int, Query(ge=0)] = 0,
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+):
+    """
+    Retrieve leave requests within the authenticated user's authorized scope.
 
+    Manager: Own requests and direct reports.
+    HR/Admin: All employees within their authorized scope.
+    """
+
+    return get_leave_requests_for_user(
+        db=db,
+        current_user=current_user,
+        status_filter=status_filter,
+        leave_type=leave_type,
+        skip=skip,
+        limit=limit,
+    )
 # ============================================================
 # 3. GET OWN LEAVE BALANCES
 # ============================================================

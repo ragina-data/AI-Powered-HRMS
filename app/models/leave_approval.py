@@ -57,7 +57,10 @@ class LeaveApproval(Base):
         server_default=text("CURRENT_TIMESTAMP")
     )
 
-    leave_request = relationship("LeaveRequest")
+    leave_request = relationship(
+        "LeaveRequest",
+        back_populates="approvals",
+    )
 
     approver_employee = relationship(
         "Employee",

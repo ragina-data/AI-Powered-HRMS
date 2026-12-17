@@ -57,6 +57,7 @@ class LeaveRequestResponse(BaseModel):
     status: str
     submitted_at: datetime
     updated_at: datetime
+    approver_name: str | None = None
 
 
 # --------------------------------------------------
