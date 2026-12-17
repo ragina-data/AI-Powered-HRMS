@@ -51,6 +51,7 @@ from app.repositories.leave_repository import (
     get_or_create_casual_leave_balance_for_update,
     get_public_holidays,
     get_pending_leave_requests_for_employees,
+    get_leave_requests_for_employees,
 )
 from app.services.employee_service import (
     get_employee_visibility_scope,
@@ -2622,7 +2623,69 @@ def get_pending_leave_requests_for_user(
         skip=skip,
         limit=limit,
     )
+def get_leave_requests_for_user(
+    db: Session,
+    current_user: User,
+    status_filter: str | None = None,
+    leave_type: str | None = None,
+    skip: int = 0,
+    limit: int = 100,
+) -> list[LeaveRequest]:
+    """
+    Retrieve leave requests within the current user's authorized employee scope.
 
+    Admin/HR: All employees.
+    Manager: Own requests and direct reports.
+    Employee: Own requests only.
+    """
+
+    if skip < 0:
+        raise ValueError("Skip must be zero or greater.")
+
+    if limit < 1 or limit > 500:
+        raise ValueError("Limit must be between 1 and 500.")
+
+    visibility_scope = get_employee_visibility_scope(current_user)
+
+    own_employee_id = visibility_scope.get("employee_id")
+    reporting_scope_manager_id = visibility_scope.get(
+        "reporting_scope_manager_id"
+)
+
+    authorized_employee_ids = []
+    batch_size = 500
+    offset = 0
+
+    while True:
+        employees, total_count = get_employees(
+            db,
+            employee_id=own_employee_id,
+            reporting_scope_manager_id=reporting_scope_manager_id,
+            skip=offset,
+            limit=batch_size,
+        )
+
+
+        if not employees:
+            break
+
+        authorized_employee_ids.extend(
+            employee.employee_id for employee in employees
+        )
+
+        if len(employees) < batch_size:
+            break
+
+        offset += batch_size
+
+    return get_leave_requests_for_employees(
+        db,
+        employee_ids=authorized_employee_ids,
+        status_filter=status_filter,
+        leave_type=leave_type,
+        skip=skip,
+        limit=limit,
+    )
 # ============================================================
 # 16. GET AUTHORIZED LEAVE TRANSACTION HISTORY
 # ============================================================
