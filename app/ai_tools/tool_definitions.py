@@ -355,17 +355,37 @@ GET_AUTHORIZED_LEAVE_TRANSACTIONS = ToolDefinition(
 
 SUBMIT_LEAVE_REQUEST = ToolDefinition(
     name="submit_leave_request",
+
     description=(
         "Submit a new leave application for the authenticated employee. "
-        "Use the exact start and end dates explicitly provided by the employee. "
-        "Preserve the year, month, and day exactly as requested. "
-        "Never guess, substitute, or change a date or year. "
+
+        "IMPORTANT CONVERSATIONAL REQUIREMENTS: "
+        "Only call this tool after the employee has explicitly provided "
+        "all required information. "
+
+        "The employee must explicitly choose the leave type, such as "
+        "annual leave, casual leave, or sick leave. "
+        "NEVER assume, select, or default to annual leave or any other "
+        "leave type. If the employee has not specified a leave type, "
+        "ask them which leave type they want. "
+
+        "The employee must explicitly provide the start date and end date. "
+        "For a single-day leave, use the same date for both. "
+        "If the year is missing or ambiguous, ask the employee to clarify. "
+
+        "Preserve the exact dates and year provided by the employee. "
+        "Never guess, substitute, or change dates or years. "
         "Convert dates to YYYY-MM-DD format. "
-        "If the year is missing or ambiguous, ask the employee to clarify "
-        "before submitting the request. "
-        "The HRMS validates eligibility, notice periods, dates, and leave balance. "
-        "A successful request starts as pending."
+
+        "Do not call this tool while any required information is missing. "
+        "Do not create a confirmation request until all required "
+        "information has been explicitly collected. "
+
+        "The reason is optional unless HRMS business rules require it. "
+        "The HRMS validates eligibility, notice periods, dates, "
+        "and leave balance. A successful request starts as pending."
     ),
+
     parameters={
         "type": "object",
         "properties": {

@@ -239,10 +239,23 @@ function Chat() {
         },
       ]);
     } catch (err) {
-      setError(
-        err.message || "Unable to confirm request."
-      );
-    } finally {
+    const errorMessage =
+      err.message || "Unable to confirm request.";
+
+    setPendingConfirmations((previous) =>
+      previous.filter(
+        (item) => item.execution_id !== executionId
+      )
+    );
+
+    setMessages((previousMessages) => [
+      ...previousMessages,
+      {
+        sender: "assistant",
+        content: errorMessage,
+      },
+    ]);
+  } finally {
       setRejectingExecutionId(null);
     }
   };

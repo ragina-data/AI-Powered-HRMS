@@ -43,6 +43,7 @@ from app.repositories.employee_repository import (
 from app.models.user import User
 
 
+
 # ============================================================
 # 1. DEPARTMENT VALIDATION
 # ============================================================
@@ -182,6 +183,7 @@ def create_employee(
     employee_data: dict,
     actor_user_id: int,
 ) -> Employee:
+    from app.services.leave_service import accrue_annual_leave_for_employee
     """
     Create a new employee profile.
 
@@ -219,7 +221,11 @@ def create_employee(
             db,
             employee_data,
         )
-
+        # Initialize annual leave balance based on hire date.
+        accrue_annual_leave_for_employee(
+            db=db,
+            employee_id=employee.employee_id,
+        )
         create_employee_audit_log(
             db=db,
             actor_user_id=actor_user_id,
