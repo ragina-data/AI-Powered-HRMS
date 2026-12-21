@@ -28,7 +28,7 @@ from app.ai_tools.registry import tool_registry
 from app.models.ai_conversation import AIConversation
 from app.models.ai_tool_execution import AIToolExecution
 from app.models.user import User
-
+from fastapi import HTTPException
 
 logger = logging.getLogger(__name__)
 
@@ -706,14 +706,19 @@ def confirm_tool_execution(
             )
             db.commit()
 
+
         return {
             "success": False,
             "execution_id": execution_id,
-            "error": str(exc) if isinstance(
-                exc,
-                ToolExecutionError,
-            ) else "The confirmed HRMS operation could not be completed.",
+            "error": (
+                exc.detail
+                if isinstance(exc, HTTPException)
+                else str(exc)
+                if isinstance(exc, ToolExecutionError)
+                else "The confirmed HRMS operation could not be completed."
+            ),
         }
+
 
 
 # ============================================================

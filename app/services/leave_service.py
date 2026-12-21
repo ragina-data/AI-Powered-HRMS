@@ -2420,8 +2420,8 @@ def accrue_annual_leave_for_all_active_employees(
 
                 result = accrue_annual_leave_for_employee(
                     db=db,
-                    employee_id=employee_id,
-                    as_of_date=as_of_date,
+                    employee_id=employee.employee_id,
+                    commit=False,
                 )
 
                 total_processed += 1

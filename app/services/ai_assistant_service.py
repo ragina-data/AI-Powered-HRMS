@@ -701,13 +701,13 @@ class AIAssistantService:
                             function_call.arguments,
                         )
 
-                        if function_call.name == "submit_leave_request":
-                            if not re.search(r"\b\d{4}\b", message):
-                                final_text = (
-                                    "Please specify the year for your leave date "
-                                    "before I submit your request."
-                                )
-                                break
+                        # if function_call.name == "submit_leave_request":
+                        #     if not re.search(r"\b\d{4}\b", message):
+                        #         final_text = (
+                        #             "Please specify the year for your leave date "
+                        #             "before I submit your request."
+                        #         )
+                        #         break
 
                         execution_result = execute_tool_call(
                             db=db,
